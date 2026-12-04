@@ -39,7 +39,8 @@ Then open Ghostty. First notification will ask to allow **Agent Notifier** — c
 
 `install.sh` is idempotent: it symlinks the tmux files, generates
 `~/.config/ghostty/config` (pointing at this repo), builds the notifier app,
-merges the Claude Code hooks into `~/.claude/settings.json`, appends the
+merges the Claude Code hooks and defaults into `~/.claude/settings.json`
+(`./install.sh claude` does only that part, on macOS or Linux), appends the
 Codex snippet, and copies the pi config. Re-run after `git pull`.
 
 ## Shortcuts
@@ -110,7 +111,14 @@ tmux/agent-notify.sh      notification hook (Claude Code + Codex)
 tmux/selftest.sh          acceptance test (quits/relaunches Ghostty, ~25 s)
 tmux/clicktest.py         injects real mouse bytes to test sidebar clicks
 agent-notifier/           Swift source + build script for the notifier app
-claude/hooks.json         hook entries merged into ~/.claude/settings.json
+claude/hooks.json         hook entries merged into ~/.claude/settings.json (notifier,
+                          search guards, Haiku subagents, ledger)
+claude/settings.defaults.json  defaults merged in (existing values win): Haiku 5.5
+                          subagents, Opus main, medium effort, Concise, no auto-memory
+claude/force-haiku-subagent.sh  Agent hook: every subagent runs on Haiku; blocks forks
+claude/guard-wide-search.py     Bash/Grep hook: blocks searches over >20k tracked files
+claude/guard-search-cost.py     PostToolUse: flags searches that ran long or flooded output
+claude/ripgreprc          rg defaults (--threads=2) via RIPGREP_CONFIG_PATH
 codex/config.snippet.toml notify hook + shared Chrome MCP over HTTP (port from
                           CHROME_MCP_PORT / ~/.config/dev-setup/chrome-mcp-port)
 ssh/config.snippet        ControlMaster for github.com (fetch 3.2 s → 1.2 s)
@@ -121,7 +129,8 @@ pi/                       pi coding agent: settings, models (context window), MC
 pi/build-fork.sh          builds afgventura/pi and installs it as the global pi
 opencode/plugins/         OpenCode plugins: loop (timers), goal (session goals), compaction-clean, model-failover
 infra/remote-pi-relay/    Terraform: our Remote Pi relay on Cloud Run (Jakarta)
-.agents/skills/           agent skills (.claude/skills/* are symlinks to them, for Claude Code)
+.agents/skills/           agent skills (.claude/skills/* are symlinks to them, for Claude Code);
+                          ledger is also linked to ~/.agents/skills and ~/.local/bin/ledger
 ```
 
 ## Tuning
@@ -143,6 +152,18 @@ infra/remote-pi-relay/    Terraform: our Remote Pi relay on Cloud Run (Jakarta)
   shell rc, e.g. `export X="$(security find-generic-password -a "$USER" -s "haloai-shell:X" -w)"`.
 
 ## Guards (this machine only, not the repo)
+
+Subagents: `CLAUDE_CODE_SUBAGENT_MODEL` alone does not override a model set in
+the Agent call, and a `fork` subagent inherits the main model (Oct 2026: 981 of
+1241 subagent transcripts ran on Sonnet and used up the weekly limit). So
+`force-haiku-subagent.sh` rewrites every Agent call to `model: haiku` and
+blocks forks.
+
+Wide searches: `guard-wide-search.py` blocks `rg`/`fd`/`ag`/Grep over a folder
+with more than 20,000 tracked files (`CLAUDE_SEARCH_MAX_TRACKED_FILES`) and
+says to search the owning folder instead; `guard-search-cost.py` then warns
+when a search took over 5 s or returned over 300 lines / 40 KB. `ripgreprc`
+caps rg at 2 threads so one search can't saturate a shared machine.
 
 `claude/guard-search.sh` is the PreToolUse hook for Claude Code and Codex, and
 `pi/extensions/guard-search.ts` the same rules for pi. Besides the slow-search

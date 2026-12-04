@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# dev-setup installer (macOS; the pi section also runs on Linux). Idempotent —
+# dev-setup installer (macOS; the pi and claude sections also run on Linux). Idempotent —
 # safe to re-run after `git pull`.
 #
 #   ./install.sh            # everything
 #   ./install.sh terminal   # ghostty + tmux + notifier only
 #   ./install.sh pi         # pi coding agent config only
 #   ./install.sh opencode   # opencode plugin config only
+#   ./install.sh claude     # Claude Code hooks, defaults, ledger skill (macOS + Linux)
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")" && pwd)"
 what="${1:-all}"
@@ -67,15 +68,6 @@ EOF
   say "Agent Notifier.app"
   "$REPO/agent-notifier/build.sh"
 
-  say "Claude Code hooks (Stop / Notification → notifier; Bash → search guard)"
-  link "$REPO/claude/guard-search.sh" "$HOME/.config/claude/guard-search.sh"
-  S="$HOME/.claude/settings.json"; mkdir -p "$HOME/.claude"; [ -f "$S" ] || echo '{}' > "$S"
-  jq --slurpfile h "$REPO/claude/hooks.json" '
-    .hooks //= {} |
-    reduce ($h[0] | to_entries[]) as $e (.;
-      .hooks[$e.key] = (((.hooks[$e.key] // []) | map(select(.hooks[0].command as $c | $e.value[0].hooks[0].command as $n | ($c != $n) and ((($c | tostring | test("agent-notify[.]sh")) and ($n | test("agent-notify[.]sh"))) | not)))) + $e.value))
-  ' "$S" > "$S.tmp" && mv "$S.tmp" "$S"
-
   say "ssh: reuse the GitHub connection (every fetch/push otherwise pays a ~2 s handshake)"
   C="$HOME/.ssh/config"; mkdir -p "$HOME/.ssh"; touch "$C"; chmod 600 "$C"
   grep -q "dev-setup: reuse one SSH connection" "$C" || { printf '\n' >> "$C"; cat "$REPO/ssh/config.snippet" >> "$C"; }
@@ -101,6 +93,41 @@ EOF
   # itself blanked the ids the click guards compared against.
   "$HOME/.config/tmux/sidebar-redraw.sh" >/dev/null 2>&1 || true
   echo "   Ghostty: press ⌘⇧, (Reload Configuration) or relaunch."
+fi
+
+if [ "$what" = all ] || [ "$what" = claude ]; then
+  # Claude Code: hooks, defaults, ripgrep cap, ledger skill. Runs on macOS and Linux.
+  command -v jq >/dev/null || { echo "jq is required"; exit 1; }
+  say "Claude Code hook scripts"
+  for f in guard-search.sh guard-wide-search.py guard-search-cost.py force-haiku-subagent.sh; do
+    link "$REPO/claude/$f" "$HOME/.config/claude/$f"
+  done
+
+  say "ripgrep: 2 threads by default (RIPGREP_CONFIG_PATH)"
+  link "$REPO/claude/ripgreprc" "$HOME/.config/ripgrep/ripgreprc"
+
+  say "ledger skill + CLI (~/.agents/skills/ledger, ~/.local/bin/ledger)"
+  link "$REPO/.agents/skills/ledger" "$HOME/.agents/skills/ledger"
+  link "$REPO/.agents/skills/ledger/scripts/ledger.py" "$HOME/.local/bin/ledger"
+  mkdir -p "$HOME/.claude/skills"
+  [ -e "$HOME/.claude/skills/ledger" ] || ln -s "$HOME/.agents/skills/ledger" "$HOME/.claude/skills/ledger"
+
+  say "~/.claude/settings.json: hooks (notifier, search guards, Haiku subagents, ledger) + defaults"
+  S="$HOME/.claude/settings.json"; mkdir -p "$HOME/.claude"; [ -f "$S" ] || echo '{}' > "$S"
+  # Hooks: drop any existing hook whose command we ship (and old notifier variants),
+  # then append ours, so a re-run never duplicates and other hooks stay untouched.
+  # Defaults: existing values win; env adds RIPGREP_CONFIG_PATH.
+  jq --slurpfile h "$REPO/claude/hooks.json" --slurpfile d "$REPO/claude/settings.defaults.json" \
+     --arg rg "$HOME/.config/ripgrep/ripgreprc" '
+    ([$h[0][][].hooks[].command]) as $ours |
+    def notify: test("agent-notify[.]sh");
+    .hooks //= {} |
+    reduce ($h[0] | to_entries[]) as $e (.;
+      .hooks[$e.key] = (((.hooks[$e.key] // [])
+        | map(.hooks |= map(select(.command as $c | (($ours | index([$c])) != null or ($c | notify)) | not)))
+        | map(select(.hooks | length > 0))) + $e.value)) |
+    ($d[0] + {env: ($d[0].env + {RIPGREP_CONFIG_PATH: $rg})}) * .
+  ' "$S" > "$S.tmp" && mv "$S.tmp" "$S"
 fi
 
 if [ "$what" = all ] || [ "$what" = pi ]; then

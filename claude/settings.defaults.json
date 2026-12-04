@@ -1,0 +1,15 @@
+{
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-haiku-5-5",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000"
+  },
+  "model": "opus",
+  "effortLevel": "medium",
+  "modelSettings": {
+    "claude-opus-5-5": { "effortLevel": "medium" },
+    "claude-haiku-5-5": { "effortLevel": "high" }
+  },
+  "outputStyle": "Concise",
+  "autoMemoryEnabled": false,
+  "cleanupPeriodDays": 365
+}

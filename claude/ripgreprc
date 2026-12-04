@@ -1,0 +1,12 @@
+# Default rg flags for this machine. ripgrep reads this file because
+# RIPGREP_CONFIG_PATH points here (set by install.sh in ~/.claude/settings.json env).
+# Goal: stop rg from saturating this shared machine. rg defaults to one
+# thread per CPU core, which drove load to 28 on 8 CPUs in past incidents.
+# Each line is one argument. Command-line flags override this default,
+# so an intentional `rg -j 8 ...` still works.
+#
+# Only the CPU cap is set here. A size cap (--max-filesize) is deliberately
+# omitted: rg skips over-size files silently, which can turn a real match
+# into a false "no match". Thread count does not change results, only speed.
+
+--threads=2
