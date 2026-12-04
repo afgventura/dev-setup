@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Ledger</title>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--line:#262b36;--text:#e6e8ee;--mute:#8b93a7;--red:#f2555a;--amber:#f0a73a;--blue:#4c8dff;--green:#3fb97c;--violet:#a07cff}
+*{box-sizing:border-box}body{margin:0;font:13px/1.45 ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;gap:16px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+h1{font-size:15px;margin:0}.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{padding:3px 9px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--mute);cursor:pointer}
+.chip.on{color:var(--text);border-color:var(--blue)}.sp{flex:1}.mute{color:var(--mute)}
+main{display:grid;grid-template-columns:1fr 340px;gap:16px;padding:16px 20px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;align-content:start}
+.col h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 8px;display:flex;gap:6px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;cursor:pointer}
+.card:hover{border-color:#3a4252}.card .t{font-weight:600}.card .r{font-size:11px;color:var(--mute)}
+.bar{height:4px;background:var(--line);border-radius:4px;margin:8px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
+.next{font-size:12px;color:#c9cedb}.badges{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.b{font-size:10.5px;padding:1px 6px;border-radius:4px;background:#222734;color:var(--mute)}.b.red{background:#3a1d20;color:#ff9a9d}.b.amber{background:#3a2c17;color:#ffc56b}.b.blue{background:#18264a;color:#8fb5ff}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;max-height:calc(100vh - 90px);overflow:auto;position:sticky;top:66px}
+aside h2{font-size:12px;text-transform:uppercase;color:var(--mute);margin:0 0 8px}.ev{padding:6px 0;border-bottom:1px solid var(--line);font-size:12px}.ev .m{color:var(--mute);font-size:11px}
+.q{background:#2a1f12;border:1px solid #5a4220;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.q textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px;margin-top:6px;font:inherit}
+button{background:var(--blue);color:#fff;border:0;border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit}button.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.drawer{position:fixed;inset:0 0 0 auto;width:min(900px,100vw);background:var(--bg);border-left:1px solid var(--line);z-index:5;overflow:auto;padding:18px 22px;display:none}
+.drawer.open{display:block}table{width:100%;border-collapse:collapse;margin-top:10px}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:12px}th{color:var(--mute);font-weight:500}
+.st{font-size:11px;padding:1px 7px;border-radius:99px;background:#222734}.st.done{background:#173226;color:#7fe0ad}.st.doing,.st.assigned{background:#18264a;color:#8fb5ff}.st.review{background:#2c2147;color:#c3a8ff}.st.blocked{background:#3a1d20;color:#ff9a9d}.st.dropped{opacity:.5}
+.empty{color:var(--mute);font-size:12px;padding:6px 0 14px}
+@media (max-width:900px){main{grid-template-columns:1fr}aside{position:static;max-height:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Agent Ledger</h1>
+  <div class="chips" id="repos"></div>
+  <div class="sp"></div>
+  <label class="mute"><input type="checkbox" id="closed"> show old closed</label>
+  <span class="mute" id="ts"></span>
+</header>
+<main>
+  <section>
+    <div id="questions"></div>
+    <div class="board" id="board"></div>
+  </section>
+  <aside><h2>Activity</h2><div id="events"></div></aside>
+</main>
+<div class="drawer" id="drawer"></div>
+<script>
+const COLS=[
+ ["needs_you","Needs you","var(--red)"],["orphaned","Manager gone","var(--red)"],["unresponsive","Manager ignores nudges","var(--red)"],["blocked","Blocked","var(--red)"],["stale","Stale workers","var(--amber)"],
+ ["follow_up","Follow-ups open","var(--amber)"],["ready_to_close","Ready to close","var(--violet)"],
+ ["in_progress","In progress","var(--blue)"],["not_started","Not started","var(--mute)"],["planning","Planning","var(--mute)"],
+ ["done","Done","var(--green)"],["abandoned","Abandoned","var(--mute)"]];
+let state={projects:[],events:[]},repo=null,openId=null;
+const esc=s=>(s??"").toString().replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ago=ts=>{if(!ts)return"";const m=(Date.now()-new Date(ts))/6e4;return m<1?"now":m<60?Math.round(m)+"m":m<1440?(m/60).toFixed(1)+"h":Math.round(m/1440)+"d"};
+async function load(){
+  const r=await fetch("/api/state"+(document.getElementById("closed").checked?"?closed=1":""));state=await r.json();render();
+}
+async function post(action,args){
+  const r=await fetch("/api/action",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,args})});
+  if(!r.ok){alert((await r.json()).error)}await load();
+}
+function badges(p){
+  const k={};p.issues.forEach(i=>k[i.kind]=(k[i.kind]||0)+1);const out=[];
+  if(k.violation)out.push(`<span class="b red">${k.violation} self-done</span>`);
+  if(k.not_delegated)out.push(`<span class="b amber">${k.not_delegated} not delegated</span>`);
+  if(k.main_owns_task)out.push(`<span class="b red">${k.main_owns_task} main-owned</span>`);
+  if(k.stale)out.push(`<span class="b amber">${k.stale} stale</span>`);
+  if(k.needs_review)out.push(`<span class="b blue">${k.needs_review} to review</span>`);
+  const fu=p.tasks.filter(t=>t.followup).length;if(fu)out.push(`<span class="b amber">${fu} follow-up</span>`);
+  if(k.answer_unread)out.push(`<span class="b blue">${k.answer_unread} answer unread</span>`);
+  if(p.open_nudges)out.push(`<span class="b amber">${p.open_nudges} nudge unacked</span>`);
+  if(!p.delegate)out.push(`<span class="b">self-run</span>`);
+  return out.join("");
+}
+function render(){
+  document.getElementById("ts").textContent="updated "+new Date().toLocaleTimeString();
+  const repos=[...new Set(state.projects.map(p=>p.repo))].sort();
+  document.getElementById("repos").innerHTML=[`<span class="chip ${repo?"":"on"}" data-r="">all</span>`,...repos.map(r=>`<span class="chip ${repo===r?"on":""}" data-r="${esc(r)}">${esc(r)}</span>`)].join("");
+  document.querySelectorAll("#repos .chip").forEach(c=>c.onclick=()=>{repo=c.dataset.r||null;render()});
+  const ps=state.projects.filter(p=>!repo||p.repo===repo);
+  const qs=ps.flatMap(p=>p.tasks.filter(t=>t.question&&!t.answer).map(t=>({p,t})));
+  document.getElementById("questions").innerHTML=qs.map(({p,t})=>`<div class="q"><b>${esc(p.title)}</b> <span class="mute">${esc(t.id)}</span><div>${esc(t.question)}</div>
+    <textarea rows="2" id="a-${esc(t.id)}" placeholder="Your answer. The agent reads it with ledger show."></textarea><button data-t="${esc(t.id)}">Answer</button></div>`).join("");
+  document.querySelectorAll("#questions button").forEach(b=>b.onclick=()=>{const v=document.getElementById("a-"+b.dataset.t).value.trim();if(v)post("answer",{task:b.dataset.t,text:v})});
+  document.getElementById("board").innerHTML=COLS.map(([k,label,color])=>{
+    const items=ps.filter(p=>p.state===k);if(!items.length&&!["needs_you","in_progress"].includes(k))return"";
+    return `<div class="col"><h2><span class="dot" style="background:${color}"></span>${label} <span>${items.length}</span></h2>${items.length?items.map(p=>`
+      <div class="card" data-id="${esc(p.id)}"><div class="t">${esc(p.title)}</div><div class="r">${esc(p.repo)} · ${esc(p.id)} · ${ago(p.last_event)} ago</div>
+      <div class="r"><span class="dot" style="display:inline-block;background:${p.manager_alive==="alive"?"var(--green)":p.manager_alive==="dead"?"var(--red)":"var(--mute)"}"></span> ${esc(p.manager||"no manager")}${p.manager_pane?" · "+esc(p.manager_pane):""}</div>
+      <div class="bar"><i style="width:${p.total?Math.round(100*p.done/p.total):0}%"></i></div>
+      <div class="r">${p.done}/${p.total} done</div>${p.next?`<div class="next">${esc(p.next)}</div>`:""}<div class="badges">${badges(p)}</div></div>`).join(""):`<div class="empty">Nothing here.</div>`}</div>`}).join("");
+  document.querySelectorAll(".card").forEach(c=>c.onclick=()=>{openId=c.dataset.id;drawer()});
+  document.getElementById("events").innerHTML=state.events.filter(e=>!repo||ps.some(p=>p.id===e.project)).map(e=>`<div class="ev"><div class="m">${ago(e.ts)} · ${esc(e.actor)} · ${esc(e.kind)} · ${esc(e.task||e.project)}</div>${esc(e.text)}</div>`).join("");
+  if(openId)drawer();
+}
+function drawer(){
+  const p=state.projects.find(x=>x.id===openId),d=document.getElementById("drawer");if(!p){d.classList.remove("open");return}
+  d.classList.add("open");
+  d.innerHTML=`<div style="display:flex;gap:10px;align-items:center"><h1 style="flex:1">${esc(p.title)}</h1>
+    ${p.status==="active"?`<button class="ghost" id="close">Close project</button>`:`<button class="ghost" id="reopen">Reopen</button>`}<button class="ghost" id="x">✕</button></div>
+    <div class="mute">${esc(p.repo)} · ${esc(p.id)} · ${esc(p.state)} · ${p.done}/${p.total} done · ${p.delegate?"delegate mode":"self-run"} · manager ${esc(p.manager||"-")} (${esc(p.manager_alive)}${p.manager_seen?", seen "+ago(p.manager_seen)+" ago":""})${p.doc?" · "+esc(p.doc):""}</div>
+    ${p.goal?`<p>${esc(p.goal)}</p>`:""}
+    ${p.issues.length?`<h3>Checks</h3><ul>${p.issues.map(i=>`<li><span class="b">${esc(i.kind)}</span> ${esc(i.task||"")} ${esc(i.text)}</li>`).join("")}</ul>`:""}
+    <table><tr><th>Task</th><th>Status</th><th>Owner</th><th>Title / done when</th><th>Evidence</th><th>Follow-up / Q&A</th></tr>
+    ${p.tasks.map(t=>`<tr><td class="mute">#${t.seq}</td><td><span class="st ${t.status}">${t.status}</span></td><td>${esc(t.assignee||"—")}</td>
+      <td>${esc(t.title)}${t.done_when?`<div class="mute">✓ ${esc(t.done_when)}</div>`:""}</td><td>${esc(t.evidence||"")}</td>
+      <td>${t.followup?`<div style="color:#ffc56b">${esc(t.followup)}</div>`:""}${t.question?`<div>Q: ${esc(t.question)}</div>`:""}${t.answer?`<div style="color:#7fe0ad">A: ${esc(t.answer)}</div>`:""}</td></tr>`).join("")}</table>
+    <h3>Log</h3>${state.events.filter(e=>e.project===p.id).map(e=>`<div class="ev"><div class="m">${ago(e.ts)} · ${esc(e.actor)} · ${esc(e.kind)} · ${esc(e.task||"")}</div>${esc(e.text)}</div>`).join("")||'<div class="empty">Run ledger show '+esc(p.id)+' --log 50 for older lines.</div>'}`;
+  d.querySelector("#x").onclick=()=>{openId=null;d.classList.remove("open")};
+  const c=d.querySelector("#close");if(c)c.onclick=()=>{const note=prompt("Close note (optional)");if(note!==null)post("close",{project:p.id,abandon:false,force:false,note})};
+  const ro=d.querySelector("#reopen");if(ro)ro.onclick=()=>post("reopen",{project:p.id,note:"reopened from dashboard"});
+}
+document.getElementById("closed").onchange=load;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){openId=null;document.getElementById("drawer").classList.remove("open")}});
+load();setInterval(load,5000);
+</script>
+</body>
+</html>
