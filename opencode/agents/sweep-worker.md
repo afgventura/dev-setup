@@ -2,7 +2,6 @@
 description: One issue at a time - sweep (classify) or fix. Dispatched by the sweep orchestrator with its own git worktree.
 mode: subagent
 hidden: true
-model: opencode-go/deepseek-v4.1-flash
 permission:
   edit: allow
   bash: allow
