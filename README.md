@@ -151,7 +151,7 @@ infra/remote-pi-relay/    Terraform: our Remote Pi relay on Cloud Run (Jakarta)
   (`bearerTokenEnv`) — keep secrets in the Keychain and export them from your
   shell rc, e.g. `export X="$(security find-generic-password -a "$USER" -s "haloai-shell:X" -w)"`.
 
-## Guards (this machine only, not the repo)
+## Guards
 
 Subagents: `CLAUDE_CODE_SUBAGENT_MODEL` alone does not override a model set in
 the Agent call, and a `fork` subagent inherits the main model (Oct 2026: 981 of
@@ -619,14 +619,14 @@ goal also shows a sidebar widget with its objective and status.
 
 ## Skills
 
-`.agents/skills/orchestrate-subagents/` is the orchestrator skill from the haloai repo:
-one Codex/Claude session plans and fans work out to worker Codex sessions in
-their own tmux sessions/worktrees (`scripts/codex-session.sh`), with briefs,
-pushback rules, an adversarial-review stage and a closeout log. Workers run in
-an isolated tmux server (`TMUX_TMPDIR` jail) so a worker's `tmux kill-session`
-can never take down its siblings. `.claude/skills/orchestrate-subagents` is a
-symlink to it so Claude Code sees the same skill. Copy both into another repo
-to use it there.
+`.agents/skills/ledger/` is the shared task ledger: a manager session records a
+project's tasks, hands them to subagents, and records evidence, questions and
+follow-ups in one SQLite file (`~/.local/share/agent-ledger/ledger.db`). The
+`/ledger watch` session sweeps all projects and nudges managers that went quiet;
+`ledger serve` runs the dashboard on 127.0.0.1:7788. `install.sh claude` links
+the skill to `~/.agents/skills/ledger` and the CLI to `~/.local/bin/ledger`, and
+adds its hooks (session state and timers). `.claude/skills` is a symlink to
+`.agents/skills` so Claude Code sees the same skills.
 
 ## Search guard
 
