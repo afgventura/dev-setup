@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# dev-setup installer (macOS; the pi and claude sections also run on Linux). Idempotent —
+# dev-setup installer (macOS; the claude section also runs on Linux). Idempotent —
 # safe to re-run after `git pull`.
 #
 #   ./install.sh            # everything
 #   ./install.sh terminal   # ghostty + tmux + notifier only
-#   ./install.sh pi         # pi coding agent config only
 #   ./install.sh opencode   # opencode plugin config only
 #   ./install.sh claude     # Claude Code hooks, defaults, ledger skill (macOS + Linux)
 set -euo pipefail
@@ -26,13 +25,6 @@ link() {  # link SRC DST — symlink, backing up a real file if one is in the wa
 CHROME_MCP_PORT="${CHROME_MCP_PORT:-$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/dev-setup/chrome-mcp-port" 2>/dev/null || true)}"
 CHROME_MCP_PORT="${CHROME_MCP_PORT:-12306}"
 CHROME_MCP_URL="http://127.0.0.1:${CHROME_MCP_PORT}/mcp"
-
-port_chrome_mcp_json() {  # port_chrome_mcp_json FILE — pi's mcp-adapter.json shape
-  local url
-  url=$(jq -r '((.mcpServers // {})["chrome-mcp"] // {}) | .url // empty' "$1")
-  [ -n "$url" ] || return 0
-  jq --arg u "$CHROME_MCP_URL" '.mcpServers["chrome-mcp"].url = $u' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
-}
 
 port_chrome_mcp_toml() {  # port_chrome_mcp_toml FILE — Codex [mcp_servers.chrome-mcp]
   grep -q '^\[mcp_servers\.chrome-mcp\]' "$1" || return 0
@@ -128,81 +120,6 @@ if [ "$what" = all ] || [ "$what" = claude ]; then
         | map(select(.hooks | length > 0))) + $e.value)) |
     ($d[0] + {env: ($d[0].env + {RIPGREP_CONFIG_PATH: $rg})}) * .
   ' "$S" > "$S.tmp" && mv "$S.tmp" "$S"
-fi
-
-if [ "$what" = all ] || [ "$what" = pi ]; then
-  say "pi coding agent"
-  # Honour pi's own override so this works on machines that do not use ~/.pi/agent.
-  PI_AGENT="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
-  command -v pi >/dev/null 2>&1 || npm install -g @earendil-works/pi-coding-agent
-  mkdir -p "$PI_AGENT/extensions"
-  # config files are copied (pi rewrites them); extensions are linked
-  for f in settings.json mcp.json mcp-adapter.json models.json subagents-local.json tasks-config.json; do
-    if [ -f "$PI_AGENT/$f" ]; then
-      jq -s '.[0] * .[1]' "$PI_AGENT/$f" "$REPO/pi/$f" > "$PI_AGENT/$f.tmp" && mv "$PI_AGENT/$f.tmp" "$PI_AGENT/$f"
-    else cp "$REPO/pi/$f" "$PI_AGENT/$f"; fi
-  done
-  # The merge writes the repo's 12306, so re-apply this machine's port after it.
-  port_chrome_mcp_json "$PI_AGENT/mcp-adapter.json"
-  echo "   chrome-mcp url: $CHROME_MCP_URL"
-  # Subagent children are full sessions now; drop the old slim-child tool allowlist,
-  # which hid every extension and MCP tool (the merge above cannot remove a key).
-  jq 'del(.tools)' "$PI_AGENT/subagents-local.json" > "$PI_AGENT/subagents-local.json.tmp" \
-    && mv "$PI_AGENT/subagents-local.json.tmp" "$PI_AGENT/subagents-local.json"
-  link "$REPO/pi/extensions/loop.ts" "$PI_AGENT/extensions/loop.ts"
-  link "$REPO/pi/extensions/tasks.ts" "$PI_AGENT/extensions/tasks.ts"
-  link "$REPO/pi/extensions/goal.ts" "$PI_AGENT/extensions/goal.ts"
-  link "$REPO/pi/extensions/skills-inline.ts" "$PI_AGENT/extensions/skills-inline.ts"
-  link "$REPO/pi/extensions/no-mesh.ts" "$PI_AGENT/extensions/no-mesh.ts"
-  link "$REPO/pi/extensions/guard-search.ts" "$PI_AGENT/extensions/guard-search.ts"
-  link "$REPO/pi/extensions/tab-status.ts" "$PI_AGENT/extensions/tab-status.ts"
-  link "$REPO/pi/extensions/pi-subagents-local.ts" "$PI_AGENT/extensions/pi-subagents-local.ts"
-  link "$REPO/pi/extensions/pi-subagents-ui.ts" "$PI_AGENT/extensions/pi-subagents-ui.ts"
-  link "$REPO/pi/extensions/tmux-window-name" "$PI_AGENT/extensions/tmux-window-name"
-  link "$REPO/pi/extensions/byteplus-pricing.ts" "$PI_AGENT/extensions/byteplus-pricing.ts"
-  # one catch-all subagent type, model pinned; the old in-process engines are off.
-  # Subagents run as child pi processes (with extensions, MCP and skills) via
-  # extensions/pi-subagents-local.ts,
-  # which speaks the same subagents:rpc v2 protocol that cc-my-pi's tasks expect.
-  mkdir -p "$PI_AGENT/agents"
-  link "$REPO/pi/agents/general-purpose.md" "$PI_AGENT/agents/general-purpose.md"
-  S="$PI_AGENT/subagents.json"
-  if [ -f "$S" ]; then jq -s '.[0] * .[1]' "$S" "$REPO/pi/subagents.json" > "$S.tmp" && mv "$S.tmp" "$S"; else cp "$REPO/pi/subagents.json" "$S"; fi
-  # The globally installed pi has no `quietExtensionWarnings` setting (the fork does), so startup
-  # warns about extension manifests pi cannot fix. Patch the installed dist; re-run after a pi update.
-  link "$REPO/pi/patches/quiet-extension-warnings.mjs" "$PI_AGENT/patches/quiet-extension-warnings.mjs"
-  node "$PI_AGENT/patches/quiet-extension-warnings.mjs" ||
-    echo "   quiet-extension-warnings: not applied (this pi is not a version the patch knows) — re-port it"
-  # cc-my-pi declares maxVisible/showAll but its task widget renders every task, so a
-  # long list takes the screen; this makes the declared setting real. Re-run after
-  # `pi update --extensions`, which reinstalls the package.
-  node "$REPO/pi/patches/cap-task-widget.mjs"
-  # cc-my-pi's statusline renders a fixed five extension statuses and silently drops every
-  # other one, so the state this repo's own extensions publish (a watch or background run,
-  # the loop, the goal, the subagent count) never reached the footer. Re-run after
-  # `pi update --extensions`, which reinstalls the package.
-  node "$REPO/pi/patches/statusline-armed-statuses.mjs"
-  # cc-my-pi's git-info runs `git status --untracked-files=all` after every tool call in
-  # every pi process. Many sessions in one checkout then hold .git/index.lock nearly all
-  # the time and every pull or reset fails. Re-run after `pi update --extensions`.
-  node "$REPO/pi/patches/cc-my-pi-no-git-poll.mjs"
-  echo "   pi packages install on first run from settings.json → packages"
-
-  say "pi package auto-update (launchd: at login and every 12 h)"
-  # Keeps the extension packages current so the "Package Updates Available" banner
-  # stops appearing. `pi update --extensions` only -- a plain `pi update` would
-  # self-update pi and drop the patch applied just above.
-  link "$REPO/pi/pi-package-update.sh" "$HOME/.config/pi/pi-package-update.sh"
-  if [ "$(uname)" = "Darwin" ]; then
-    mkdir -p "$HOME/Library/LaunchAgents"
-    P="$HOME/Library/LaunchAgents/com.gery.pi-package-update.plist"
-    sed "s|HOME_PLACEHOLDER|$HOME|" "$REPO/launchd/com.gery.pi-package-update.plist" > "$P"
-    launchctl bootout "gui/$(id -u)/com.gery.pi-package-update" >/dev/null 2>&1 || true
-    launchctl bootstrap "gui/$(id -u)" "$P"
-    echo "   log: ~/.local/state/pi-package-update.log (only when something changed or failed)"
-  else
-    echo "   launchd is macOS-only; on Linux run ~/.config/pi/pi-package-update.sh from cron if wanted"
-  fi
 fi
 
 if [ "$what" = all ] || [ "$what" = opencode ]; then

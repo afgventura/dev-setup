@@ -2,7 +2,7 @@
 # Kill any local Vite dev server an agent starts, however it was started.
 #
 # apps/web/vite.config.ts refuses `vite dev` unless HALOAI_ALLOW_VITE_DEV=1,
-# and the PreToolUse guard (claude/guard-search.sh, pi/extensions/guard-search.ts)
+# and the PreToolUse guard (claude/guard-search.sh)
 # refuses commands that set it — but a hook only sees the command text, so a
 # server started from a script file, a subagent, or a pnpm script alias gets
 # through. This runs from launchd every few seconds and kills the process
