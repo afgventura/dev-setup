@@ -1,6 +1,8 @@
 {
   "env": {
-    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-haiku-5-5",
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8799",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "muse-ember-1.1",
+    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1",
     "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "400000"
   },
   "model": "opus",

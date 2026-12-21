@@ -1,0 +1,11 @@
+[Unit]
+Description=Claude Code split proxy: subscription for Claude models, OpenCode Go for Ember
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.config/claude/split-proxy.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

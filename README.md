@@ -111,10 +111,14 @@ tmux/selftest.sh          acceptance test (quits/relaunches Ghostty, ~25 s)
 tmux/clicktest.py         injects real mouse bytes to test sidebar clicks
 agent-notifier/           Swift source + build script for the notifier app
 claude/hooks.json         hook entries merged into ~/.claude/settings.json (notifier,
-                          search guards, Haiku subagents, ledger)
-claude/settings.defaults.json  defaults merged in (existing values win): Haiku 5.5
-                          subagents, Opus main, medium effort, Concise, no auto-memory
-claude/force-haiku-subagent.sh  Agent hook: every subagent runs on Haiku; blocks forks
+                          search guards, ledger)
+claude/settings.defaults.json  defaults merged in (existing values win): Ember subagents
+                          via the split proxy, Opus main, medium effort, Concise,
+                          no auto-memory
+claude/split-proxy.py     local proxy on 127.0.0.1:8799: Claude models go to Anthropic
+                          with the subscription login, muse-ember-1.1 goes to OpenCode
+                          Go with the token from the OpenCode credential store
+claude/claude-split-proxy.service  systemd user unit for the split proxy (Linux)
 claude/guard-wide-search.py     Bash/Grep hook: blocks searches over >20k tracked files
 claude/guard-search-cost.py     PostToolUse: flags searches that ran long or flooded output
 claude/ripgreprc          rg defaults (--threads=2) via RIPGREP_CONFIG_PATH
@@ -145,11 +149,16 @@ opencode/plugins/         OpenCode plugins: loop (timers), goal (session goals),
 
 ## Guards
 
-Subagents: `CLAUDE_CODE_SUBAGENT_MODEL` alone does not override a model set in
-the Agent call, and a `fork` subagent inherits the main model (Oct 2026: 981 of
-1241 subagent transcripts ran on Sonnet and used up the weekly limit). So
-`force-haiku-subagent.sh` rewrites every Agent call to `model: haiku` and
-blocks forks.
+Subagents: every subagent runs on Muse Ember 1.1 through OpenCode Go.
+`CLAUDE_CODE_SUBAGENT_MODEL=muse-ember-1.1` with
+`CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` forces that model onto every subagent the
+plain env var alone would not override. Claude Code talks to the local split
+proxy (`ANTHROPIC_BASE_URL=http://127.0.0.1:8799`, see `claude/split-proxy.py`):
+Claude model requests pass through to Anthropic with the subscription login,
+and Ember requests go to the Go Anthropic endpoint with the OpenCode token.
+The main model stays on the subscription. Start fresh Claude sessions after
+install; a running session keeps the base URL it loaded at start. A `fork`
+still inherits the main model.
 
 Wide searches: `guard-wide-search.py` blocks `rg`/`fd`/`ag`/Grep over a folder
 with more than 20,000 tracked files (`CLAUDE_SEARCH_MAX_TRACKED_FILES`) and

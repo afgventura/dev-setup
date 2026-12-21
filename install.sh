@@ -91,7 +91,7 @@ if [ "$what" = all ] || [ "$what" = claude ]; then
   # Claude Code: hooks, defaults, ripgrep cap, ledger skill. Runs on macOS and Linux.
   command -v jq >/dev/null || { echo "jq is required"; exit 1; }
   say "Claude Code hook scripts"
-  for f in guard-search.sh guard-wide-search.py guard-search-cost.py force-haiku-subagent.sh; do
+  for f in guard-search.sh guard-wide-search.py guard-search-cost.py split-proxy.py; do
     link "$REPO/claude/$f" "$HOME/.config/claude/$f"
   done
 
@@ -104,7 +104,7 @@ if [ "$what" = all ] || [ "$what" = claude ]; then
   mkdir -p "$HOME/.claude/skills"
   [ -e "$HOME/.claude/skills/ledger" ] || ln -s "$HOME/.agents/skills/ledger" "$HOME/.claude/skills/ledger"
 
-  say "~/.claude/settings.json: hooks (notifier, search guards, Haiku subagents, ledger) + defaults"
+  say "~/.claude/settings.json: hooks (notifier, search guards, ledger) + Ember subagent defaults"
   S="$HOME/.claude/settings.json"; mkdir -p "$HOME/.claude"; [ -f "$S" ] || echo '{}' > "$S"
   # Hooks: drop any existing hook whose command we ship (and old notifier variants),
   # then append ours, so a re-run never duplicates and other hooks stay untouched.
@@ -114,12 +114,28 @@ if [ "$what" = all ] || [ "$what" = claude ]; then
     ([$h[0][][].hooks[].command]) as $ours |
     def notify: test("agent-notify[.]sh");
     .hooks //= {} |
+    .hooks.PreToolUse = (((.hooks.PreToolUse // [])
+      | map(.hooks |= map(select(.command | test("force-haiku-subagent") | not)))
+      | map(select(.hooks | length > 0)))) |
     reduce ($h[0] | to_entries[]) as $e (.;
       .hooks[$e.key] = (((.hooks[$e.key] // [])
         | map(.hooks |= map(select(.command as $c | (($ours | index([$c])) != null or ($c | notify)) | not)))
         | map(select(.hooks | length > 0))) + $e.value)) |
     ($d[0] + {env: ($d[0].env + {RIPGREP_CONFIG_PATH: $rg})}) * .
+    | .env.CLAUDE_CODE_SUBAGENT_MODEL = "muse-ember-1.1"
+    | .env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE = "1"
+    | .env.ANTHROPIC_BASE_URL = "http://127.0.0.1:8799"
+    | del(.apiKeyHelper, .availableModels, .enforceAvailableModels)
   ' "$S" > "$S.tmp" && mv "$S.tmp" "$S"
+
+  if command -v systemctl >/dev/null 2>&1; then
+    say "claude-split-proxy (systemd user service, Linux)"
+    link "$REPO/claude/claude-split-proxy.service" "$HOME/.config/systemd/user/claude-split-proxy.service"
+    systemctl --user daemon-reload
+    systemctl --user enable --now claude-split-proxy.service
+  else
+    echo "   split-proxy: no systemctl here; run claude/split-proxy.py yourself and keep it listening on 127.0.0.1:8799"
+  fi
 fi
 
 if [ "$what" = all ] || [ "$what" = opencode ]; then
