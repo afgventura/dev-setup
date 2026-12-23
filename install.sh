@@ -91,7 +91,7 @@ if [ "$what" = all ] || [ "$what" = claude ]; then
   # Claude Code: hooks, defaults, ripgrep cap, ledger skill. Runs on macOS and Linux.
   command -v jq >/dev/null || { echo "jq is required"; exit 1; }
   say "Claude Code hook scripts"
-  for f in guard-search.sh guard-wide-search.py guard-search-cost.py split-proxy.py; do
+  for f in guard-search.sh guard-wide-search.py guard-search-cost.py guard-kill.py split-proxy.py; do
     link "$REPO/claude/$f" "$HOME/.config/claude/$f"
   done
 
