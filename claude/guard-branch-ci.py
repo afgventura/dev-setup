@@ -15,7 +15,7 @@ import re
 import sys
 
 ALLOWED = {"main", "candidate", "release"}
-CI = re.compile(r"(^|/)(test([.-][\w.-]*)?|[\w-]+-ci|[\w-]*typecheck[\w-]*|[\w-]*lint[\w-]*|[\w-]*scan[\w-]*)(\.ya?ml)?$|^test: |typecheck|349199784| ci$", re.I)
+CI = re.compile(r"(^|/)(test([.-][\w.-]*)?|[\w-]+-ci|[\w-]*typecheck[\w-]*|[\w-]*lint[\w-]*|[\w-]*scan[\w-]*)(\.ya?ml)?$|^(test|check): |typecheck|349199784| ci$", re.I)
 HEREDOC = re.compile(r"<<-?\s*[\x27\"]?(\w+)[\x27\"]?[^\n]*\n.*?\n\1(?=\n|$)", re.S)
 RUN = re.compile(r"\bgh\s+workflow\s+run\b([^\n;&|]*)")
 API = re.compile(r"\bgh\s+api\b[^\n;|]*workflows/([^/\s\"\x27]+)/dispatches([^\n;]*)")

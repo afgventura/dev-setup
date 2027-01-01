@@ -129,8 +129,8 @@ def main():
         if is_web_build(words, folder):
             sys.stderr.write(
                 "blocked: a full web build is forbidden on cmx. It needs up to 14 GB and slows every session "
-                "(owner decision, Gery, 2027-01-01). Run the Main Typecheck workflow on your branch: it does the type "
-                "check and the web build on GitHub. A build with its own --config, such as a playground page, is "
+                "(owner decision, Gery, 2027-01-01). Merge to main: the "
+                "candidate train does the type check and the web build. Never start CI on a branch. A build with its own --config, such as a playground page, is "
                 "allowed. There is no override for agents.\n"
             )
             return 2
