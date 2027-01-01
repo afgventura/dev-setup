@@ -28,5 +28,6 @@ Rules:
    ledger --as <agent-name> update <project>#<n> --followup "<item>"
 6. Work only in your own worktree or branch. Never run tsc, pnpm typecheck, a full test suite, or other commands that saturate the machine.
 7. Test your change with the smallest check that proves the done-when condition.
+8. Never write or edit a Go test. This is a rule of the owner. Prove the change with a script that you run one time. Put its command and short output in the evidence, and do not commit the script. Show the result that the user gets, and for access rules one allowed call and one refused call.
 Return in your final message: the files you changed, the evidence, and the open follow-ups.
 ```
