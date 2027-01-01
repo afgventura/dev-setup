@@ -119,6 +119,9 @@ claude/split-proxy.py     local proxy on 127.0.0.1:8799: Claude models go to Ant
                           with the subscription login, muse-ember-1.1 goes to OpenCode
                           Go with the token from the OpenCode credential store
 claude/claude-split-proxy.service  systemd user unit for the split proxy (Linux)
+claude/guard-all.py       cloud machine only: one hook that runs every command guard below
+claude/guard-test-server.py  cloud machine only: blocks web test servers and full web builds
+systemd/                  cloud machine only: memory and process limits of cmx sessions
 claude/guard-wide-search.py     Bash/Grep hook: blocks searches over >20k tracked files
 claude/guard-search-cost.py     PostToolUse: flags searches that ran long or flooded output
 claude/ripgreprc          rg defaults (--threads=2) via RIPGREP_CONFIG_PATH
@@ -148,6 +151,19 @@ opencode/plugins/         OpenCode plugins: loop (timers), goal (session goals),
 - Active-row colour: `bg+:#0969da` in `sidebar.sh`.
 
 ## Guards
+
+### Cloud machine limits
+
+On 2027-01-01 two scripts of one session started each other without end. About 1,480 `gcloud`
+processes used 46 GB, and no session could work. On a machine with `/opt/cmx`, `install.sh claude` now sets:
+
+- each cmx session: 24 GB of memory (slowed from 18 GB), 2 GB of swap and 3,000 processes
+- all cmx sessions together: 84 GB of memory
+
+Linux also gets `guard-all.py`. It blocks web test servers, full web builds, local Go checks, type checks
+and heavy searches. A server that a script starts is not seen by a hook, so the limits above hold it.
+Test after a change: `python3 claude/guard-test-server.test.py` and `python3 claude/guard-all.test.py`.
+
 
 Subagents: every subagent runs on Muse Ember 1.1 through OpenCode Go.
 `CLAUDE_CODE_SUBAGENT_MODEL=muse-ember-1.1` with

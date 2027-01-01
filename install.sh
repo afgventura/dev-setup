@@ -95,6 +95,20 @@ if [ "$what" = all ] || [ "$what" = claude ]; then
     link "$REPO/claude/$f" "$HOME/.config/claude/$f"
   done
 
+  if [ "$(uname -s)" = Linux ]; then
+    say "extra guards for the cloud machine (Go, type check, servers, web builds, heavy search)"
+    for f in guard-all.py guard-go.py guard-typecheck.py guard-vite-dev.py guard-test-server.py guard-openscale-vitest.py guard-govisa-heavy-node.sh guard-heavy-search.py; do
+      link "$REPO/claude/$f" "$HOME/.config/claude/$f"
+    done
+  fi
+
+  if [ -d /opt/cmx ] && command -v systemctl >/dev/null 2>&1; then
+    say "cmx limits: memory and processes for each session, and memory for all sessions"
+    link "$REPO/systemd/cmx-session-limits.conf" "$HOME/.config/systemd/user/cmx-session-.scope.d/50-limits.conf"
+    link "$REPO/systemd/cmx-all-sessions-limits.conf" "$HOME/.config/systemd/user/app-cmx.slice.d/50-limits.conf"
+    systemctl --user daemon-reload
+  fi
+
   say "ripgrep: 2 threads by default (RIPGREP_CONFIG_PATH)"
   link "$REPO/claude/ripgreprc" "$HOME/.config/ripgrep/ripgreprc"
 
@@ -127,6 +141,14 @@ if [ "$what" = all ] || [ "$what" = claude ]; then
     | .env.ANTHROPIC_BASE_URL = "http://127.0.0.1:8799"
     | del(.apiKeyHelper, .availableModels, .enforceAvailableModels)
   ' "$S" > "$S.tmp" && mv "$S.tmp" "$S"
+
+  if [ "$(uname -s)" = Linux ]; then
+    jq '.hooks.PreToolUse = ((.hooks.PreToolUse // [])
+        | map(.hooks |= map(select((.command // "") | test("/guard-[a-z-]+[.](py|sh)$") | not)))
+        | map(select(.hooks | length > 0)))
+        + [{matcher: "Bash|Monitor|Grep", hooks: [{type: "command", command: "~/.config/claude/guard-all.py"}]}]
+    ' "$S" > "$S.tmp" && mv "$S.tmp" "$S"
+  fi
 
   if command -v systemctl >/dev/null 2>&1; then
     say "claude-split-proxy (systemd user service, Linux)"
