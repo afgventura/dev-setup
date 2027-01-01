@@ -156,6 +156,10 @@ plain env var alone would not override. Claude Code talks to the local split
 proxy (`ANTHROPIC_BASE_URL=http://127.0.0.1:8799`, see `claude/split-proxy.py`):
 Claude model requests pass through to Anthropic with the subscription login,
 and Ember requests go to the Go Anthropic endpoint with the OpenCode token.
+Extra Go API keys go in `~/.config/opencode-go/keys` (mode 600, one per line,
+never committed). The proxy reads each credential's usage every 60 s and moves
+to the next one at 90% of any window (rolling, weekly, monthly); a 401, 402 or
+429 also retries the request on the next one.
 The main model stays on the subscription. Start fresh Claude sessions after
 install; a running session keeps the base URL it loaded at start. A `fork`
 still inherits the main model.
