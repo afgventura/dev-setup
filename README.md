@@ -120,6 +120,7 @@ claude/split-proxy.py     local proxy on 127.0.0.1:8799: Claude models go to Ant
                           Go with the token from the OpenCode credential store
 claude/claude-split-proxy.service  systemd user unit for the split proxy (Linux)
 claude/guard-all.py       cloud machine only: one hook that runs every command guard below
+claude/guard-branch-ci.py    owner rule: blocks a start of CI on a feature branch
 claude/guard-test-server.py  cloud machine only: blocks web test servers and full web builds
 systemd/                  cloud machine only: memory and process limits of cmx sessions
 claude/guard-wide-search.py     Bash/Grep hook: blocks searches over >20k tracked files

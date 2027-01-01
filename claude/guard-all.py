@@ -19,7 +19,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASH_AND_MONITOR = ("guard-typecheck.py", "guard-vite-dev.py", "guard-test-server.py", "guard-kill.py", "guard-openscale-vitest.py", "guard-go.py",
-                    "guard-heavy-search.py")
+                    "guard-heavy-search.py", "guard-branch-ci.py")
 HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\1(?=\n|$)", re.S)
 QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 

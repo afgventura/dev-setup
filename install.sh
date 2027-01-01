@@ -97,7 +97,7 @@ if [ "$what" = all ] || [ "$what" = claude ]; then
 
   if [ "$(uname -s)" = Linux ]; then
     say "extra guards for the cloud machine (Go, type check, servers, web builds, heavy search)"
-    for f in guard-all.py guard-go.py guard-typecheck.py guard-vite-dev.py guard-test-server.py guard-openscale-vitest.py guard-govisa-heavy-node.sh guard-heavy-search.py; do
+    for f in guard-all.py guard-go.py guard-typecheck.py guard-vite-dev.py guard-test-server.py guard-openscale-vitest.py guard-govisa-heavy-node.sh guard-heavy-search.py guard-branch-ci.py; do
       link "$REPO/claude/$f" "$HOME/.config/claude/$f"
     done
   fi

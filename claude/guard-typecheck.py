@@ -83,9 +83,9 @@ def main():
         print(
             f"blocked: typecheck is forbidden on this machine ({found!r}). tsc/tsgo/vue-tsc and "
             "typecheck scripts saturate the shared VM (it had to be restarted on 2026-12-04), "
-            "HaloAI above all. Do not run it in another form. Let CI typecheck the pushed "
-            "branch and read its result (gh run view / gh pr checks), or validate with the "
-            "change's own targeted test or script.",
+            "HaloAI above all. Do not run it in another form. Do not start CI on a "
+            "feature branch for it either (owner rule). Validate with the change's own targeted "
+            "test or script, then merge. The candidate train typechecks the commit on main.",
             file=sys.stderr,
         )
         sys.exit(2)
